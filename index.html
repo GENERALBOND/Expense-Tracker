@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>FlowLedger | Expense Tracker + Savings Vault</title>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Additional savings-specific styles that blend with finance theme */
+        .savings-panel {
+            background: linear-gradient(135deg, #0B1120 0%, #0F172A 100%);
+            border-radius: 1.5rem;
+            margin-bottom: 2rem;
+            border: 1px solid #2D3A5E;
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+        .savings-header {
+            background: rgba(56, 189, 248, 0.08);
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid #1E293B;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+        }
+        .savings-header h3 {
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #A5F3FC;
+        }
+        .savings-badge {
+            background: #1E293B;
+            padding: 0.25rem 0.8rem;
+            border-radius: 40px;
+            font-size: 0.7rem;
+            color: #7DD3FC;
+        }
+        .savings-content {
+            padding: 1.5rem;
+        }
+        .savings-goal-card {
+            background: #020617;
+            border-radius: 1.2rem;
+            padding: 1.2rem;
+            margin-bottom: 1.5rem;
+        }
+        .goal-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+        .goal-label {
+            color: #94A3B8;
+            font-size: 0.85rem;
+        }
+        .goal-amounts {
+            font-weight: 700;
+            color: #E0F2FE;
+        }
+        .progress-bar-bg {
+            background: #1E293B;
+            border-radius: 20px;
+            height: 12px;
+            overflow: hidden;
+            margin: 0.8rem 0;
+        }
+        .progress-fill {
+            background: linear-gradient(90deg, #38BDF8, #818CF8);
+            width: 0%;
+            height: 100%;
+            border-radius: 20px;
+            transition: width 0.3s ease;
+        }
+        .savings-stats {
+            display: flex;
+            gap: 1rem;
+            justify-content: space-between;
+            margin-top: 0.5rem;
+        }
+        .savings-stat-item {
+            background: #0F172A;
+            padding: 0.8rem;
+            border-radius: 1rem;
+            flex: 1;
+            text-align: center;
+        }
+        .savings-stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: #6C7A91;
+        }
+        .savings-stat-value {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: #7DD3FC;
+        }
+        .savings-actions {
+            display: flex;
+            gap: 0.8rem;
+            margin-top: 1.2rem;
+            flex-wrap: wrap;
+        }
+        .btn-savings {
+            background: #1E293B;
+            border: 1px solid #38BDF8;
+            padding: 0.6rem 1.2rem;
+            border-radius: 40px;
+            color: #BAE6FD;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            flex: 1;
+        }
+        .btn-savings:hover {
+            background: #38BDF8;
+            color: #0F172A;
+            border-color: #38BDF8;
+        }
+        .set-goal-btn {
+            background: linear-gradient(95deg, #0EA5E9, #6366F1);
+            border: none;
+            color: white;
+        }
+        .savings-input-group {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        .savings-input-group input {
+            background: #020617;
+            border: 1px solid #334155;
+            border-radius: 2rem;
+            padding: 0.6rem 1rem;
+            color: white;
+            flex: 1;
+        }
+        .savings-history-list {
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 0.8rem;
+            font-size: 0.85rem;
+        }
+        .saving-trans-item {
+            background: #111827;
+            margin: 0.4rem 0;
+            padding: 0.5rem 0.8rem;
+            border-radius: 0.8rem;
+            display: flex;
+            justify-content: space-between;
+            border-left: 3px solid #38BDF8;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="dashboard-header">
+            <div class="logo-area">
+                <span class="logo-icon">💰</span>
+                <h1>FlowLedger + Savings Vault</h1>
+            </div>
+            <p class="tagline">Track, save, thrive.</p>
+        </header>
+
+        <!-- balance summary cards -->
+        <div class="stats-grid">
+            <div class="stat-card balance-card">
+                <div class="stat-label">Current Balance</div>
+                <div class="stat-value" id="balanceDisplay">$0.00</div>
+                <div class="stat-sub">All time net</div>
+            </div>
+            <div class="stat-card income-card">
+                <div class="stat-label">Total Income</div>
+                <div class="stat-value" id="totalIncomeDisplay">$0.00</div>
+                <div class="stat-sub">+ added</div>
+            </div>
+            <div class="stat-card expense-card">
+                <div class="stat-label">Total Expenses</div>
+                <div class="stat-value" id="totalExpenseDisplay">$0.00</div>
+                <div class="stat-sub">- spent</div>
+            </div>
+        </div>
+
+        <!-- NEW SAVINGS SECTION -->
+        <div class="savings-panel">
+            <div class="savings-header">
+                <h3>🏦 Savings Vault <span class="savings-badge">Goal Tracker</span></h3>
+                <span style="font-size:0.75rem; color:#7DD3FC;">🌱 Grow your future</span>
+            </div>
+            <div class="savings-content">
+                <div class="savings-goal-card">
+                    <div class="goal-header">
+                        <span class="goal-label">🎯 Savings Goal</span>
+                        <span class="goal-amounts"><span id="currentSavingsAmount">$0.00</span> / <span id="savingsGoalDisplay">$0.00</span></span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-fill" id="savingsProgressFill" style="width: 0%;"></div>
+                    </div>
+                    <div class="savings-stats">
+                        <div class="savings-stat-item">
+                            <div class="savings-stat-label">Current Savings</div>
+                            <div class="savings-stat-value" id="currentSavingsStat">$0.00</div>
+                        </div>
+                        <div class="savings-stat-item">
+                            <div class="savings-stat-label">Remaining</div>
+                            <div class="savings-stat-value" id="remainingToGoal">$0.00</div>
+                        </div>
+                    </div>
+                    <div class="savings-actions">
+                        <button id="addToSavingsBtn" class="btn-savings">+ Add to Savings</button>
+                        <button id="setSavingsGoalBtn" class="btn-savings set-goal-btn">🎯 Set / Edit Goal</button>
+                    </div>
+                    <div id="savingsGoalInputArea" style="display: none; margin-top: 12px;">
+                        <div class="savings-input-group">
+                            <input type="number" id="goalAmountInput" placeholder="Enter savings goal amount" step="100">
+                            <button id="confirmGoalBtn" class="btn-savings" style="background:#2563EB;">Confirm Goal</button>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-weight:600; font-size:0.9rem;">📜 Savings Contributions</span>
+                        <button id="clearSavingsHistoryBtn" style="background:none; border:none; color:#F87171; font-size:0.7rem; cursor:pointer;">Clear history</button>
+                    </div>
+                    <div id="savingsHistoryList" class="savings-history-list">
+                        <div class="empty-message" style="padding: 1rem;">No savings added yet</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart section -->
+        <div class="chart-panel">
+            <div class="panel-header">
+                <h3>Spending vs Income Overview</h3>
+                <span class="chart-note">Income vs Expense totals</span>
+            </div>
+            <div class="canvas-wrapper">
+                <canvas id="expenseChart" width="400" height="300" style="max-width:100%; height:auto;"></canvas>
+            </div>
+        </div>
+
+        <!-- Add transaction form -->
+        <div class="form-card">
+            <h3>➕ New Transaction</h3>
+            <div class="form-row">
+                <div class="input-group">
+                    <label>Description</label>
+                    <input type="text" id="descInput" placeholder="e.g., Freelance, Groceries" autocomplete="off">
+                </div>
+                <div class="input-group">
+                    <label>Amount ($)</label>
+                    <input type="number" id="amountInput" placeholder="0.00" step="0.01">
+                </div>
+                <div class="input-group radio-group">
+                    <label>Type</label>
+                    <div class="radio-options">
+                        <label class="radio-label">
+                            <input type="radio" name="transactionType" value="income" checked> <span>Income 💰</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="transactionType" value="expense"> <span>Expense 🔻</span>
+                        </label>
+                    </div>
+                </div>
+                <button id="addBtn" class="btn-primary">Add Entry</button>
+            </div>
+        </div>
+
+        <!-- Transaction history with filtering & actions -->
+        <div class="history-section">
+            <div class="history-header">
+                <h3>📋 Transaction History</h3>
+                <div class="filter-controls">
+                    <button class="filter-btn active" data-filter="all">All</button>
+                    <button class="filter-btn" data-filter="income">Income</button>
+                    <button class="filter-btn" data-filter="expense">Expenses</button>
+                    <button class="clear-all-btn" id="clearAllBtn">Clear All</button>
+                </div>
+            </div>
+            <div class="history-list" id="transactionList">
+                <div class="empty-message">✨ No transactions yet. Add your first income or expense!</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ======================== EXPENSE TRACKER + SAVINGS INTEGRATION ========================
+        // Main transactions array
+        let transactions = [];
+        
+        // Savings Data
+        let savingsAmount = 0;          // current saved money
+        let savingsGoal = 5000;          // default goal $5000
+        let savingsContributions = [];    // array of { id, amount, date, note }
+        
+        // Chart instance
+        let chartInstance = null;
+        
+        // DOM Elements
+        const balanceEl = document.getElementById('balanceDisplay');
+        const totalIncomeEl = document.getElementById('totalIncomeDisplay');
+        const totalExpenseEl = document.getElementById('totalExpenseDisplay');
+        const transactionListEl = document.getElementById('transactionList');
+        const descInput = document.getElementById('descInput');
+        const amountInput = document.getElementById('amountInput');
+        const addBtn = document.getElementById('addBtn');
+        const clearAllBtn = document.getElementById('clearAllBtn');
+        
+        // Savings DOM
+        const currentSavingsStat = document.getElementById('currentSavingsStat');
+        const currentSavingsAmountSpan = document.getElementById('currentSavingsAmount');
+        const savingsGoalDisplaySpan = document.getElementById('savingsGoalDisplay');
+        const savingsProgressFill = document.getElementById('savingsProgressFill');
+        const remainingToGoalSpan = document.getElementById('remainingToGoal');
+        const addToSavingsBtn = document.getElementById('addToSavingsBtn');
+        const setSavingsGoalBtn = document.getElementById('setSavingsGoalBtn');
+        const goalAmountInput = document.getElementById('goalAmountInput');
+        const confirmGoalBtn = document.getElementById('confirmGoalBtn');
+        const savingsGoalInputArea = document.getElementById('savingsGoalInputArea');
+        const savingsHistoryListDiv = document.getElementById('savingsHistoryList');
+        const clearSavingsHistoryBtn = document.getElementById('clearSavingsHistoryBtn');
+        
+        let currentFilter = 'all';
+        
+        // Helper: format currency
+        function formatCurrency(amount) {
+            return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        
+        // Update main stats
+        function updateStats() {
+            let totalIncome = 0;
+            let totalExpense = 0;
+            transactions.forEach(trans => {
+                if (trans.type === 'income') totalIncome += trans.amount;
+                else totalExpense += trans.amount;
+            });
+            const balance = totalIncome - totalExpense;
+            balanceEl.textContent = formatCurrency(balance);
+            totalIncomeEl.textContent = formatCurrency(totalIncome);
+            totalExpenseEl.textContent = formatCurrency(totalExpense);
+            return { totalIncome, totalExpense, balance };
+        }
+        
+        // Update savings UI (progress, remaining, current savings display)
+        function updateSavingsUI() {
+            currentSavingsStat.textContent = formatCurrency(savingsAmount);
+            currentSavingsAmountSpan.textContent = formatCurrency(savingsAmount);
+            savingsGoalDisplaySpan.textContent = formatCurrency(savingsGoal);
+            const percent = savingsGoal > 0 ? (savingsAmount / savingsGoal) * 100 : 0;
+            const fillPercent = Math.min(percent, 100);
+            savingsProgressFill.style.width = `${fillPercent}%`;
+            const remaining = Math.max(savingsGoal - savingsAmount, 0);
+            remainingToGoalSpan.textContent = formatCurrency(remaining);
+        }
+        
+        // Render savings history
+        function renderSavingsHistory() {
+            if (savingsContributions.length === 0) {
+                savingsHistoryListDiv.innerHTML = `<div class="empty-message" style="padding: 0.8rem;">🏦 No savings contributions yet. Add to start building!</div>`;
+                return;
+            }
+            let html = '';
+            // show recent first
+            [...savingsContributions].reverse().forEach(contrib => {
+                const dateObj = new Date(contrib.date);
+                const formattedDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                html += `
+                    <div class="saving-trans-item">
+                        <span>💰 +${formatCurrency(contrib.amount)}</span>
+                        <span style="color:#9CA3AF; font-size:0.7rem;">${formattedDate}</span>
+                        <button class="delete-savings-btn" data-id="${contrib.id}" style="background:transparent; border:none; color:#F87171; cursor:pointer;">✖</button>
+                    </div>
+                `;
+            });
+            savingsHistoryListDiv.innerHTML = html;
+            document.querySelectorAll('.delete-savings-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = parseInt(btn.getAttribute('data-id'));
+                    deleteSavingsContribution(id);
+                });
+            });
+        }
+        
+        // Delete a savings contribution (refund to main balance concept? but we simply remove savings record & reduce savingsAmount, also adjust nothing from transactions because savings is separate)
+        function deleteSavingsContribution(id) {
+            const contribIndex = savingsContributions.findIndex(c => c.id === id);
+            if (contribIndex !== -1) {
+                const removed = savingsContributions[contribIndex];
+                savingsAmount -= removed.amount;
+                if (savingsAmount < 0) savingsAmount = 0;
+                savingsContributions.splice(contribIndex, 1);
+                updateSavingsUI();
+                renderSavingsHistory();
+            }
+        }
+        
+        // Add to savings (takes money from available balance? but logically savings is separate; we enforce that user cannot save more than current net balance? For realism, but we allow but warning)
+        function addToSavings(amount) {
+            if (isNaN(amount) || amount <= 0) {
+                alert('Please enter a positive amount to save.');
+                return false;
+            }
+            // Calculate current net balance from transactions
+            let totalIncome = 0, totalExpense = 0;
+            transactions.forEach(t => {
+                if (t.type === 'income') totalIncome += t.amount;
+                else totalExpense += t.amount;
+            });
+            const currentBalance = totalIncome - totalExpense;
+            if (currentBalance < amount) {
+                alert(`⚠️ Insufficient balance. Your current net balance is ${formatCurrency(currentBalance)}. You cannot save more than your available cash.`);
+                return false;
+            }
+            // add savings contribution
+            const newContribution = {
+                id: Date.now(),
+                amount: amount,
+                date: new Date().toISOString(),
+                note: 'Savings deposit'
+            };
+            savingsContributions.push(newContribution);
+            savingsAmount += amount;
+            updateSavingsUI();
+            renderSavingsHistory();
+            return true;
+        }
+        
+        // Prompt amount to save
+        function promptAddToSavings() {
+            let amount = prompt('🏦 Enter amount to add to savings:', '100');
+            if (amount !== null) {
+                let numAmount = parseFloat(amount);
+                if (!isNaN(numAmount) && numAmount > 0) {
+                    addToSavings(numAmount);
+                } else {
+                    alert('Please enter a valid positive number.');
+                }
+            }
+        }
+        
+        // Set or edit savings goal
+        function setSavingsGoal() {
+            let newGoal = prompt('🎯 Set your savings goal amount:', savingsGoal);
+            if (newGoal !== null) {
+                let goalNum = parseFloat(newGoal);
+                if (!isNaN(goalNum) && goalNum >= 0) {
+                    savingsGoal = goalNum;
+                    updateSavingsUI();
+                } else {
+                    alert('Please enter a valid goal amount (0 or greater).');
+                }
+            }
+        }
+        
+        function clearSavingsHistory() {
+            if (savingsContributions.length === 0) return;
+            if (confirm('Clear all savings contributions? This will reset your saved amount to $0.')) {
+                savingsContributions = [];
+                savingsAmount = 0;
+                updateSavingsUI();
+                renderSavingsHistory();
+            }
+        }
+        
+        // Chart update
+        function updateChart() {
+            let totalIncome = 0;
+            let totalExpense = 0;
+            transactions.forEach(trans => {
+                if (trans.type === 'income') totalIncome += trans.amount;
+                else totalExpense += trans.amount;
+            });
+            const ctx = document.getElementById('expenseChart').getContext('2d');
+            if (chartInstance) {
+                chartInstance.data.datasets[0].data = [totalIncome, totalExpense];
+                chartInstance.update();
+            } else {
+                chartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Total Income', 'Total Expenses'],
+                        datasets: [{
+                            data: [totalIncome, totalExpense],
+                            backgroundColor: ['#34D399', '#F87171'],
+                            borderColor: '#0F172A',
+                            borderWidth: 2,
+                            borderRadius: 12
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: '#CBD5E1' } },
+                            tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${formatCurrency(ctx.raw)}` } }
+                        },
+                        cutout: '60%'
+                    }
+                });
+            }
+        }
+        
+        // Transaction rendering with filter
+        function renderHistory() {
+            let filtered = [...transactions];
+            if (currentFilter === 'income') filtered = filtered.filter(t => t.type === 'income');
+            else if (currentFilter === 'expense') filtered = filtered.filter(t => t.type === 'expense');
+            filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
+            if (filtered.length === 0) {
+                transactionListEl.innerHTML = `<div class="empty-message">📭 No transactions match.</div>`;
+                return;
+            }
+            let html = '';
+            filtered.forEach(trans => {
+                const sign = trans.type === 'income' ? '+' : '-';
+                const amountClass = trans.type === 'income' ? 'income' : 'expense';
+                const dateObj = new Date(trans.date);
+                const formattedDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                html += `
+                    <div class="transaction-item ${amountClass}" data-id="${trans.id}">
+                        <div class="transaction-details">
+                            <div class="transaction-desc">${escapeHtml(trans.description)}</div>
+                            <div class="transaction-date">${formattedDate}</div>
+                        </div>
+                        <div class="transaction-amount">${sign} ${formatCurrency(trans.amount)}</div>
+                        <button class="delete-btn" data-id="${trans.id}" aria-label="Delete">🗑️</button>
+                    </div>
+                `;
+            });
+            transactionListEl.innerHTML = html;
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = parseInt(btn.getAttribute('data-id'));
+                    deleteTransaction(id);
+                });
+            });
+        }
+        
+        function deleteTransaction(id) {
+            transactions = transactions.filter(t => t.id !== id);
+            updateStats();
+            updateChart();
+            renderHistory();
+        }
+        
+        function addTransaction() {
+            let description = descInput.value.trim();
+            let amountRaw = amountInput.value.trim();
+            let radioSelected = document.querySelector('input[name="transactionType"]:checked');
+            let type = radioSelected ? radioSelected.value : 'income';
+            if (description === '') { alert('Enter description'); return; }
+            if (amountRaw === '') { alert('Enter amount'); return; }
+            let amount = parseFloat(amountRaw);
+            if (isNaN(amount) || amount <= 0) { alert('Amount must be positive'); return; }
+            const newTrans = {
+                id: Date.now(),
+                description: description,
+                amount: amount,
+                type: type,
+                date: new Date().toISOString()
+            };
+            transactions.push(newTrans);
+            descInput.value = '';
+            amountInput.value = '';
+            document.querySelector('input[name="transactionType"][value="income"]').checked = true;
+            updateStats();
+            updateChart();
+            renderHistory();
+        }
+        
+        function clearAllTransactions() {
+            if (transactions.length === 0) return;
+            if (confirm('Delete ALL transactions?')) {
+                transactions = [];
+                updateStats();
+                updateChart();
+                renderHistory();
+            }
+        }
+        
+        function setFilter(filterType) {
+            currentFilter = filterType;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.getAttribute('data-filter') === filterType) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+            renderHistory();
+        }
+        
+        function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[m]; }); }
+        
+        // Sample data for demo
+        function initSampleData() {
+            if (transactions.length === 0) {
+                transactions.push(
+                    { id: 2001, description: 'Salary', amount: 5200, type: 'income', date: new Date(2025, 2, 28).toISOString() },
+                    { id: 2002, description: 'Groceries', amount: 320, type: 'expense', date: new Date(2025, 2, 27).toISOString() },
+                    { id: 2003, description: 'Rent', amount: 1400, type: 'expense', date: new Date(2025, 2, 25).toISOString() },
+                    { id: 2004, description: 'Freelance', amount: 650, type: 'income', date: new Date(2025, 2, 20).toISOString() }
+                );
+            }
+            if (savingsContributions.length === 0) {
+                savingsAmount = 1250;
+                savingsGoal = 5000;
+                savingsContributions = [
+                    { id: 301, amount: 500, date: new Date(2025, 2, 15).toISOString() },
+                    { id: 302, amount: 750, date: new Date(2025, 2, 22).toISOString() }
+                ];
+            }
+        }
+        
+        function init() {
+            initSampleData();
+            updateStats();
+            updateChart();
+            renderHistory();
+            updateSavingsUI();
+            renderSavingsHistory();
+            addBtn.addEventListener('click', addTransaction);
+            clearAllBtn.addEventListener('click', clearAllTransactions);
+            addToSavingsBtn.addEventListener('click', promptAddToSavings);
+            setSavingsGoalBtn.addEventListener('click', setSavingsGoal);
+            clearSavingsHistoryBtn.addEventListener('click', clearSavingsHistory);
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => setFilter(btn.getAttribute('data-filter')));
+            });
+            descInput.addEventListener('keypress', (e) => e.key === 'Enter' && addTransaction());
+            amountInput.addEventListener('keypress', (e) => e.key === 'Enter' && addTransaction());
+        }
+        
+        init();
+    </script>
+</body>
+</html>
